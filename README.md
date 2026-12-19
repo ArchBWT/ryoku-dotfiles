@@ -1,41 +1,40 @@
+<div align="center">
+
 # ryoku-dotfiles
 
-Резервная копия конфигурации рабочего стола **Ryoku** (Arch Linux + Hyprland + Quickshell) для быстрого переноса системы на другую машину.
+Конфигурация рабочего стола **Ryoku** (Arch Linux + Hyprland + Quickshell) для быстрого переноса системы на другую машину.
 
-## Что сохранено
+![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?style=flat-square&logo=wayland&logoColor=black)
+![Quickshell](https://img.shields.io/badge/Quickshell-QS_Bar-26233a?style=flat-square)
+![Theme](https://img.shields.io/badge/Theme-Rose_Pine-eb6f92?style=flat-square)
 
-- **`config/ryoku/`** — основные настройки Ryoku (`shell.json`, `desktop.json`, `theme.json`, `launcher.json`, `ryogami.json`, `plugins.json`, `matugen.json`, `widgets.json`, `stage.json`, `stage/stage-editor.json`, `visualizer.json`, `brand.json`, `equalizer.json`, `hub.toml`, `hypridle.conf`, `performance.json`, `power.json`, `power-profile.json`, `ryoshot.json`, `ryovm.json`, `stash.json`, `keyring.json`).
-  - Включает раскладку QS Bar и Dock, тему (`Rose Pine` / `mono`), настройки лаунчера, обоев, горячих клавиш и оверлей **`config/ryoku/user_edits/`** (`fish/config.fish`, `qt6ct/qt6ct.conf`, `hypr/settings.lua`, `hypr/settings_window.lua`, `hypr/rebinds.lua`).
-- **`config/overrides/`** — пользовательские оверрайды и изменённые seed-конфиги:
-  - `hypr/user.lua` (VRR, игровой профиль, `SUPER + SHIFT + Q`, правила для Steam/Proton)
-  - `fastfetch/config.jsonc`
-  - `ghostty/config`
-  - `starship.toml`
-  - `nvim/` (LazyVim)
-- **`plugins/`** — кастомные плагины для QS Bar:
-  - `agy-usage` (квоты Antigravity CLI)
-  - `happ-vpn` (быстрое переключение серверов Happ VPN)
-  - `local-llm` (статус и управление локальной `llama.cpp`)
-- **`assets/`** — визуальные ассеты:
-  - курсор `Bibata-Modern-Ice-GTA5`
-  - активные обои `wallhaven-qrop2l.jpg`
-  - сохранённая палитра `themes/wallhaven-d8v76owebp`
+<br>
 
-### Опционально (не применяются без флага)
+![Desktop](screenshots/desktop.png)
 
-- **`hardware/`** (`--with-hardware`) — настройки под конкретное железо:
-  - `hypr/monitors_user.lua` (4K `DP-1` + виртуальный монитор `TABLET`)
-  - `ryoku/lighting.json` (подсветка OpenRGB)
-- **`packages/`** (`--with-packages`) — списки установленных пакетов:
-  - `pkglist-repo.txt` (официальные репозитории Arch)
-  - `pkglist-aur.txt` (AUR)
+</div>
 
-### Что намеренно исключено
+## Скриншоты
 
-- Кэши, `.lock`-файлы, `monitors-applied.json`, `rices/.previous`, `rices/.baseline`, `rices/.active`, `stage-editor.json.malformed-*`, `rashin.json`
-- История буфера обмена, `screentime.json`, `weather-cache.json`, токены и приватные ключи
+| Рабочий процесс (Neovim + Fastfetch) | Ryoku Hub (Window Manager) | Панель Controls |
+| :---: | :---: | :---: |
+| ![Workspace](screenshots/workspace.png) | ![Ryoku Hub](screenshots/hub.png) | ![Controls](screenshots/controls.png) |
 
-## Восстановление на новой машине
+## Что входит в сборку
+
+| Компонент | Описание | Путь в репозитории |
+| :--- | :--- | :--- |
+| **Ryoku & QS Bar** | Настройки оболочки, бара, дока, тем, лаунчера, виджетов и обоев | `config/ryoku/` |
+| **Оверлей (`user_edits`)** | Форки `fish/config.fish`, `qt6ct/qt6ct.conf`, `hypr/{settings,settings_window,rebinds}.lua` | `config/ryoku/user_edits/` |
+| **Hyprland override** | VRR, игровой профиль, `SUPER + SHIFT + Q`, правила для Steam/Proton | `config/overrides/hypr/user.lua` |
+| **Терминал и утилиты** | `fastfetch`, `ghostty`, `starship`, `nvim` (LazyVim) | `config/overrides/` |
+| **Плагины QS Bar** | `agy-usage`, `happ-vpn`, `local-llm` | `plugins/` |
+| **Ассеты** | Курсор `Bibata-Modern-Ice-GTA5`, обои `wallhaven-qrop2l.jpg`, палитра `wallhaven-d8v76owebp` | `assets/` |
+| **Железо** *(опц.)* | `monitors_user.lua` (4K `DP-1` + `TABLET`) и `lighting.json` (OpenRGB) | `hardware/` |
+| **Пакеты** *(опц.)* | Списки `pkglist-repo.txt` (Arch) и `pkglist-aur.txt` (AUR) | `packages/` |
+
+## Быстрая установка на новой машине
 
 Сначала установите базовую систему **Ryoku**, затем выполните:
 
@@ -60,11 +59,18 @@ cd ryoku-dotfiles
 - `--no-reload` — только скопировать файлы, без `ryoku materialize` / `reload`
 - `--dry-run` — показать действия без изменения `$HOME`
 
-> Перед перезаписью `./install.sh` автоматически создаёт резервную копию существующих файлов в `~/.backup-ryoku-<дата-время>/`.
+> Перед перезаписью `./install.sh` создаёт резервную копию существующих файлов в `~/.backup-ryoku-<дата-время>/`.
 >
 > В `~/.config/hypr/user.lua` есть переменные окружения для NVIDIA (`__GL_*`, `PROTON_ENABLE_NVAPI`). Если на другой машине стоит GPU от AMD или Intel, отредактируйте этот файл после установки.
 
-## Обновление репозитория после изменений
+## Безопасность и приватность
+
+- В репозитории **нет** API-ключей, паролей, токенов, приватных ключей, VPN URI, кэшей, `.lock`-файлов, истории буфера обмена и `screentime.json`.
+- Абсолютные пути домашней директории обезличены (`__HOME__` в `stage-editor.json`, `$HOME` в `fish/config.fish`, `Path.home()` в `plugins/local-llm/bin/llm-ctl`).
+- На скриншоте панели Controls скрыто имя домашней Wi-Fi сети.
+- Скрипт `./sync.sh` автоматически запускает сканер секретов и завершается с ошибкой, если найдёт потенциальный ключ, пароль, приватный ключ или жёсткий путь `/home/...`.
+
+## Синхронизация изменений
 
 ```bash
 ./sync.sh

@@ -173,7 +173,78 @@ else
   log "skip package lists: pacman not found"
 fi
 
-# 8. Summary
+audit_secrets() {
+  log "scanning repository for secrets, keys, passwords, and hardcoded home paths..."
+  python3 - "$REPO_DIR" "$HOME_DIR" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+home_dir = sys.argv[2]
+
+skip_files = {"sync.sh", "install.sh"}
+skip_dirs = {".git", "screenshots", ".shots-raw"}
+image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico"}
+
+patterns = [
+    ("token/key prefix", re.compile(r"(gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]+|Bearer\s+[A-Za-z0-9._-]{16,})")),
+    ("private key", re.compile(r"BEGIN [A-Z0-9 ]*PRIVATE KEY")),
+    ("vpn/proxy uri", re.compile(r"(vless|vmess|trojan|ss|ssr|hysteria2?)://[^\s\"']+")),
+    ("suspicious assignment", re.compile(r"""(?i)\b(password|passwd|secret|token|api[_-]?key|access[_-]?key|auth[_-]?key|private[_-]?key|client[_-]?secret|cookie|webhook|passphrase)\s*[:=]\s*["']?([^"'\s,}]+)""")),
+]
+
+harmless_values = {"", "false", "true", "null", "0", "none", "None", "[]", "{}"}
+home_tokens = sorted({home_dir, "/home/smith"} - {"", "/"})
+
+hits = []
+for p in sorted(repo.rglob("*")):
+    rel = p.relative_to(repo)
+    if any(part in skip_dirs for part in rel.parts):
+        continue
+    if rel.as_posix() in skip_files:
+        continue
+    if not p.is_file() or p.is_symlink():
+        continue
+    if p.suffix.lower() in image_exts:
+        continue
+    try:
+        data = p.read_bytes()
+        if b"\x00" in data[:1024]:
+            continue
+        text = data.decode("utf-8", errors="replace")
+    except OSError:
+        continue
+
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for label, rx in patterns:
+            for m in rx.finditer(line):
+                if label == "suspicious assignment":
+                    key_name = m.group(1)
+                    rhs = m.group(2).strip().strip('",')
+                    if rhs in harmless_values:
+                        continue
+                    hits.append(f"{label} ({key_name}=[REDACTED]) | {rel}:{lineno}")
+                else:
+                    hits.append(f"{label} ([REDACTED]) | {rel}:{lineno}")
+        for tok in home_tokens:
+            if tok in line:
+                hits.append(f"hardcoded home path | {rel}:{lineno}")
+
+if hits:
+    print(f"[sync] ERROR: found {len(hits)} potential secret/path hit(s):", file=sys.stderr)
+    for h in hits:
+        print(f"  - {h}", file=sys.stderr)
+    sys.exit(1)
+
+print("[sync] secret scan clean: 0 hits")
+PY
+}
+
+# 8. Security audit
+audit_secrets
+
+# 9. Summary
 log "done. repository size: $(du -sh "$REPO_DIR" | cut -f1)"
 if git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git -C "$REPO_DIR" status --short
