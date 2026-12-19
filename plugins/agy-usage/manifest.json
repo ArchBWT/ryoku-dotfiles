@@ -1,0 +1,82 @@
+{
+  "id": "agy-usage",
+  "name": "Antigravity Usage",
+  "version": "0.1.2",
+  "author": "Maxim Kuznetsov <maximkuznetsov612@gmail.com>",
+  "description": "Displays Antigravity CLI 5-hour quota limits for Gemini and Opus on the bar.",
+  "license": "MIT",
+  "official": false,
+  "hosts": [
+    "topbarGlyph"
+  ],
+  "entryPoints": {
+    "main": "service/Main.qml",
+    "content": "content/Widget.qml",
+    "panel": "content/Panel.qml"
+  },
+  "panel": {
+    "width": 340
+  },
+  "files": [
+    "bin/agy-usage",
+    "content/AntigravityIcon.qml"
+  ],
+  "capabilities": {
+    "densities": [
+      "glyph",
+      "compact"
+    ]
+  },
+  "defaults": {
+    "host": "topbarGlyph",
+    "label": "Antigravity Usage"
+  },
+  "dependencies": {
+    "commands": [
+      "agy",
+      "python3"
+    ]
+  },
+  "metadata": {
+    "settings": [
+      {
+        "key": "displayMode",
+        "type": "choice",
+        "label": "Percentage display",
+        "group": "Antigravity Usage",
+        "default": "remaining",
+        "options": [
+          { "value": "remaining", "label": "Remaining %" },
+          { "value": "used", "label": "Used %" }
+        ]
+      },
+      {
+        "key": "iconTone",
+        "type": "choice",
+        "label": "Icon color",
+        "group": "Antigravity Usage",
+        "default": "accent",
+        "options": [
+          { "value": "accent", "label": "Theme accent" },
+          { "value": "foreground", "label": "Theme foreground" }
+        ]
+      },
+      {
+        "key": "showCountdown",
+        "type": "toggle",
+        "label": "Show reset countdown on bar",
+        "group": "Antigravity Usage",
+        "default": false
+      },
+      {
+        "key": "pollMinutes",
+        "type": "int",
+        "label": "Refresh interval (minutes)",
+        "group": "Antigravity Usage",
+        "default": 5,
+        "min": 1,
+        "max": 60
+      }
+    ]
+  }
+}

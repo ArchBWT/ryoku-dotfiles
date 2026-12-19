@@ -1,0 +1,7 @@
+*.lock
+.ryostore-lock-*
+*.bak
+*.malformed-*
+__pycache__/
+*.pyc
+.DS_Store

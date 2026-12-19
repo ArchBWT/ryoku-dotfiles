@@ -1,0 +1,89 @@
+{
+  "id": "happ-vpn",
+  "name": "Happ VPN",
+  "version": "0.1.0",
+  "author": "Maxim Kuznetsov <maximkuznetsov612@gmail.com>",
+  "description": "Quick-access Happ VPN button for the QS Bar with one-click USA, Netherlands, and Singularity VPN server switching.",
+  "license": "MIT",
+  "official": false,
+  "hosts": [
+    "topbarGlyph"
+  ],
+  "entryPoints": {
+    "main": "service/Main.qml",
+    "content": "content/Widget.qml",
+    "panel": "content/Panel.qml"
+  },
+  "panel": {
+    "width": 340
+  },
+  "files": [
+    "bin/happ-ctl",
+    "content/HappIcon.qml",
+    "assets/preview-widget.png"
+  ],
+  "capabilities": {
+    "densities": [
+      "glyph",
+      "compact"
+    ]
+  },
+  "defaults": {
+    "host": "topbarGlyph",
+    "label": "Happ VPN"
+  },
+  "dependencies": {
+    "commands": [
+      "python3",
+      "busctl",
+      "happ"
+    ]
+  },
+  "metadata": {
+    "settings": [
+      {
+        "key": "showLabel",
+        "type": "toggle",
+        "label": "Show region tag on bar",
+        "group": "Happ VPN",
+        "default": true
+      },
+      {
+        "key": "iconTone",
+        "type": "choice",
+        "label": "Connected icon color",
+        "group": "Happ VPN",
+        "default": "accent",
+        "options": [
+          { "value": "accent", "label": "Theme accent" },
+          { "value": "foreground", "label": "Theme foreground" }
+        ]
+      },
+      {
+        "key": "usaMatch",
+        "type": "text",
+        "label": "Quick USA server match",
+        "group": "Happ VPN",
+        "default": "США",
+        "placeholder": "США"
+      },
+      {
+        "key": "nlMatch",
+        "type": "text",
+        "label": "Quick Netherlands server match",
+        "group": "Happ VPN",
+        "default": "Нидерланды",
+        "placeholder": "Нидерланды"
+      },
+      {
+        "key": "pollSeconds",
+        "type": "int",
+        "label": "Refresh interval (seconds)",
+        "group": "Happ VPN",
+        "default": 5,
+        "min": 2,
+        "max": 60
+      }
+    ]
+  }
+}

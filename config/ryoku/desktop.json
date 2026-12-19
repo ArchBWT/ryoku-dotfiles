@@ -1,0 +1,310 @@
+{
+  "desktop": {
+    "appOverrides": [
+      {
+        "anim": "inherit",
+        "blur": "inherit",
+        "borderSize": -1,
+        "class": "kitty",
+        "dim": "inherit",
+        "opacity": 0.9307,
+        "opaque": "inherit",
+        "rounding": -1,
+        "shadow": "inherit",
+        "title": ""
+      }
+    ],
+    "appearance": {
+      "activeBorder": "#e0563b",
+      "activeOpacity": 1,
+      "animatedBorder": false,
+      "animations": true,
+      "blurBrightness": 1,
+      "blurContrast": 0.8916,
+      "blurEnabled": false,
+      "blurIgnoreOpacity": true,
+      "blurNewOptimizations": true,
+      "blurNoise": 0.01,
+      "blurPasses": 1,
+      "blurPopups": false,
+      "blurSize": 4,
+      "blurSpecial": false,
+      "blurVibrancy": 0.17,
+      "blurVibrancyDarkness": 0,
+      "blurXray": false,
+      "borderAngleSpeed": 3,
+      "borderFollowsPalette": true,
+      "borderPartOfWindow": true,
+      "borderSize": 4,
+      "dimAround": 0.4,
+      "dimInactive": false,
+      "dimModal": true,
+      "dimSpecial": 0.2,
+      "dimStrength": 0.5,
+      "extendBorderGrab": 15,
+      "fullscreenOpacity": 1,
+      "gapsIn": 16,
+      "gapsOut": 16,
+      "gapsWorkspaces": 0,
+      "glowColor": "#ee33cc",
+      "glowEnabled": false,
+      "glowRange": 10,
+      "hoverIconOnBorder": true,
+      "inactiveBorder": "#313a4d",
+      "inactiveOpacity": 1,
+      "layout": "dwindle",
+      "noFocusFallback": false,
+      "resizeCorner": 0,
+      "resizeOnBorder": true,
+      "rounding": 8,
+      "roundingPower": 4,
+      "shadowColor": "#000000",
+      "shadowEnabled": false,
+      "shadowOffsetX": 0,
+      "shadowOffsetY": 5,
+      "shadowPower": 4,
+      "shadowRange": 45,
+      "shadowScale": 1,
+      "shadowSharp": false,
+      "shadowSpread": 0,
+      "snapEnabled": false,
+      "windowStyle": "pop",
+      "wobblyWindows": false
+    },
+    "apps": {
+      "browser": "firefox",
+      "files": "nautilus"
+    },
+    "autostart": [
+      {
+        "command": "easyeffects --hide-window --service-mode"
+      },
+      {
+        "command": "ryoku-cmd-nightlight on"
+      },
+      {
+        "command": "gsr-ui"
+      }
+    ],
+    "cursor": {
+      "hideOnKeyPress": false,
+      "inactiveTimeout": 0,
+      "size": 24,
+      "theme": "Bibata-Modern-Ice-GTA5"
+    },
+    "env": [
+      {
+        "key": "RYOKU_LEDS_DISABLE",
+        "value": "1"
+      }
+    ],
+    "input": {
+      "accelProfile": "flat",
+      "clickfinger": false,
+      "disableWhileTyping": true,
+      "followMouse": 1,
+      "kbLayout": "us,ru",
+      "kbOptions": "grp:win_space_toggle",
+      "kbVariant": "",
+      "leftHanded": false,
+      "middleClickPaste": true,
+      "middleEmulation": false,
+      "mouseNaturalScroll": false,
+      "mouseScrollFactor": 1,
+      "naturalScroll": true,
+      "numlockByDefault": false,
+      "repeatDelay": 600,
+      "repeatRate": 25,
+      "sensitivity": 0,
+      "swipeCreateNew": true,
+      "swipeDistance": 300,
+      "swipeFingers": 3,
+      "swipeInvert": true,
+      "tapAndDrag": true,
+      "tapToClick": true,
+      "touchScrollFactor": 1,
+      "workspaceSwipe": false
+    },
+    "keybindDisabled": [],
+    "keybindRebinds": {
+      "SUPER + Space": "SUPER + C"
+    },
+    "keybinds": [
+      {
+        "action": "exec",
+        "keys": "SUPER + period",
+        "value": "kitty gpk"
+      }
+    ],
+    "windowRules": [
+      {
+        "action": "workspace",
+        "class": "",
+        "title": "Discord",
+        "value": "2"
+      },
+      {
+        "action": "workspace",
+        "class": "",
+        "title": "Spotify",
+        "value": "3"
+      },
+      {
+        "action": "opacity",
+        "class": "discord-canary",
+        "title": "",
+        "value": "1.0"
+      },
+      {
+        "action": "workspace",
+        "class": "afterfx.exe",
+        "title": "",
+        "value": "1"
+      }
+    ],
+    "windows": {
+      "tameMaximizeOnOpen": false
+    }
+  },
+  "wm": {
+    "hyprland": {
+      "anim": {
+        "curves": [
+          {
+            "name": "ryokuRiceEase",
+            "x0": 0.25,
+            "x1": 0.25,
+            "y0": 0.1,
+            "y1": 1
+          }
+        ],
+        "items": [
+          {
+            "bezier": "ryokuRiceEase",
+            "enabled": true,
+            "leaf": "windows",
+            "speed": 4,
+            "style": "popin 90%"
+          },
+          {
+            "bezier": "ryokuRiceEase",
+            "enabled": true,
+            "leaf": "windowsMove",
+            "speed": 4,
+            "style": ""
+          },
+          {
+            "bezier": "ryokuRiceEase",
+            "enabled": true,
+            "leaf": "workspaces",
+            "speed": 4,
+            "style": "slide"
+          },
+          {
+            "bezier": "ryokuRiceEase",
+            "enabled": true,
+            "leaf": "fade",
+            "speed": 4,
+            "style": ""
+          },
+          {
+            "bezier": "ryokuRiceEase",
+            "enabled": true,
+            "leaf": "layers",
+            "speed": 4,
+            "style": "fade"
+          }
+        ]
+      },
+      "dwindle": {
+        "defaultSplitRatio": 1,
+        "forceSplit": "follow",
+        "preserveSplit": false,
+        "smartResizing": true,
+        "smartSplit": false,
+        "useActiveForSplits": true
+      },
+      "layerRules": [],
+      "master": {
+        "mfact": 0.55,
+        "newOnTop": false,
+        "newStatus": "slave",
+        "orientation": "left",
+        "smartResizing": true
+      },
+      "plugins": {
+        "borders-plus-plus": {
+          "color": "#e0563b",
+          "count": 1,
+          "enabled": false,
+          "naturalRounding": true,
+          "size": 2
+        },
+        "dynamicCursors": {
+          "enabled": false,
+          "magnify": 4,
+          "mode": "tilt",
+          "shake": true
+        },
+        "hyprbars": {
+          "blur": true,
+          "buttons": true,
+          "enabled": false,
+          "height": 26,
+          "textSize": 11
+        },
+        "hyprfocus": {
+          "bounce": 0.95,
+          "enabled": false,
+          "mode": "bounce",
+          "opacity": 0.8,
+          "slide": 20
+        },
+        "hyprglass": {
+          "blurStrength": 2,
+          "brightness": 1,
+          "enabled": false,
+          "opacity": 1,
+          "preset": "clear",
+          "theme": "dark",
+          "tint": "8899aa22"
+        },
+        "hyprgrass": {
+          "edgeMargin": 10,
+          "enabled": false,
+          "longPressDelay": 400,
+          "resizeOnBorderLongPress": false,
+          "sensitivity": 1,
+          "threeFingerTap": false
+        },
+        "hyprscrolling": {
+          "columnWidth": 0.5,
+          "followFocus": true
+        },
+        "imgborders": {
+          "blur": false,
+          "enabled": false,
+          "image": "",
+          "insets": "0,0,0,0",
+          "scale": 1,
+          "sizes": "8,8,8,8",
+          "smooth": true
+        },
+        "keysounds": {
+          "enabled": false,
+          "profile": "cherry-mx-brown",
+          "release": true,
+          "volume": 0.6
+        }
+      },
+      "render": {
+        "autoHdr": false
+      },
+      "settingsWindow": {
+        "height": 0.5,
+        "mode": "full",
+        "width": 0.5
+      }
+    }
+  }
+}

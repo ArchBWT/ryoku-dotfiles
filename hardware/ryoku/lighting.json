@@ -1,0 +1,60 @@
+{
+  "enabled": true,
+  "devices": {
+    "NZXT Kraken X3 Series#00000000001A": {
+      "name": "NZXT Kraken X3 Series",
+      "managed": true,
+      "mode": "Direct",
+      "source": "fixed",
+      "zoneColors": {
+        "Logo": "#FF00E7",
+        "RGB Header": "#F806D1",
+        "Ring": "#EB00B5"
+      },
+      "brightness": -1,
+      "speed": -1,
+      "restore": "Direct"
+    },
+    "Palit GeForce RTX 3080": {
+      "name": "Palit GeForce RTX 3080",
+      "managed": true,
+      "mode": "Direct",
+      "source": "fixed",
+      "colors": [
+        "#F911C7"
+      ],
+      "brightness": -1,
+      "speed": -1,
+      "restore": "Off"
+    },
+    "Redragon M914 NIX (Wireless)": {
+      "name": "Redragon M914 NIX (Wireless)",
+      "managed": true,
+      "mode": "Static",
+      "source": "fixed",
+      "colors": [
+        "#F115BF"
+      ],
+      "brightness": -1,
+      "speed": -1,
+      "restore": "Static"
+    },
+    "X570 AORUS ELITE#0x82970100": {
+      "name": "X570 AORUS ELITE",
+      "managed": true,
+      "mode": "Direct",
+      "source": "fixed",
+      "zoneColors": {
+        "D_LED1": "#FE061F",
+        "D_LED2": "#FF00C3",
+        "I/O Cover": "#FC0DC6",
+        "LED_C1/LED_C2": "#F207B4",
+        "LED_CPU": "#FF00E3",
+        "PCI-E Accent": "#EC12C1"
+      },
+      "brightness": -1,
+      "speed": -1,
+      "restore": "Direct"
+    }
+  }
+}

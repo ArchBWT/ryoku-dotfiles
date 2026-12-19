@@ -1,0 +1,7 @@
+{
+  "aspm": "performance",
+  "idle": {
+    "enabled": false,
+    "onDesktops": false
+  }
+}

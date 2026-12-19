@@ -1,0 +1,656 @@
+#!/usr/bin/env python3
+"""Read Happ status and control server selection via its DBusMenu tray service."""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SNW_SERVICE = "org.kde.StatusNotifierWatcher"
+SNW_PATH = "/StatusNotifierWatcher"
+SNW_IFACE = "org.kde.StatusNotifierWatcher"
+SNI_IFACE = "org.kde.StatusNotifierItem"
+MENU_IFACE = "com.canonical.dbusmenu"
+
+COUNTRY_MAP = [
+    ("сша", "USA"),
+    ("usa", "USA"),
+    ("united states", "USA"),
+    ("нидерланд", "NL"),
+    ("netherlands", "NL"),
+    ("германи", "DE"),
+    ("germany", "DE"),
+    ("франци", "FR"),
+    ("france", "FR"),
+    ("швеци", "SE"),
+    ("sweden", "SE"),
+    ("польш", "PL"),
+    ("poland", "PL"),
+    ("австри", "AT"),
+    ("austria", "AT"),
+    ("болгари", "BG"),
+    ("bulgaria", "BG"),
+    ("казахстан", "KZ"),
+    ("kazakhstan", "KZ"),
+    ("гонконг", "HK"),
+    ("hong kong", "HK"),
+    ("япони", "JP"),
+    ("japan", "JP"),
+    ("сингапур", "SG"),
+    ("singapore", "SG"),
+    ("канад", "CA"),
+    ("canada", "CA"),
+    ("москва", "RU"),
+    ("хабаровск", "RU"),
+    ("росси", "RU"),
+    ("турци", "TR"),
+    ("turkey", "TR"),
+    ("нигери", "NG"),
+    ("nigeria", "NG"),
+    ("финлянди", "FI"),
+    ("finland", "FI"),
+    ("великобрит", "UK"),
+    ("united kingdom", "UK"),
+    ("швейцари", "CH"),
+    ("switzerland", "CH"),
+    ("автовыбор", "AUTO"),
+    ("все операторы", "LTE"),
+]
+
+
+def run_busctl(args, timeout=4):
+    try:
+        proc = subprocess.run(
+            ["busctl", "--user", "--json=short", *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+    if proc.returncode != 0:
+        return None
+    raw = (proc.stdout or "").strip()
+    if not raw:
+        return {}
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+
+
+def find_happ_sni():
+    res = run_busctl(["get-property", SNW_SERVICE, SNW_PATH, SNW_IFACE, "RegisteredStatusNotifierItems"])
+    if not res or not isinstance(res.get("data"), list):
+        return None
+    for entry in res["data"]:
+        if not isinstance(entry, str) or "/" not in entry:
+            continue
+        service, path = entry.split("/", 1)
+        obj_path = "/" + path
+        id_res = run_busctl(["get-property", service, obj_path, SNI_IFACE, "Id"], timeout=2)
+        if not id_res:
+            continue
+        item_id = str(id_res.get("data") or "")
+        if item_id.lower() == "happ":
+            menu_res = run_busctl(["get-property", service, obj_path, SNI_IFACE, "Menu"], timeout=2)
+            menu_path = str((menu_res or {}).get("data") or "/MenuBar")
+            return {"service": service, "sniPath": obj_path, "menuPath": menu_path}
+    return None
+
+
+def get_menu_layout(sni):
+    res = run_busctl(
+        ["call", sni["service"], sni["menuPath"], MENU_IFACE, "GetLayout", "--", "iias", "0", "-1", "0"],
+        timeout=5,
+    )
+    if not res or not isinstance(res.get("data"), list) or len(res["data"]) < 2:
+        return None
+    return res["data"][1]
+
+
+def click_menu_item(sni, item_id):
+    ts = int(time.time()) & 0xFFFFFFFF
+    try:
+        proc = subprocess.run(
+            [
+                "busctl",
+                "--user",
+                "call",
+                sni["service"],
+                sni["menuPath"],
+                MENU_IFACE,
+                "Event",
+                "--",
+                "isvu",
+                str(int(item_id)),
+                "clicked",
+                "i",
+                "0",
+                str(ts),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        return proc.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def activate_sni(sni):
+    try:
+        proc = subprocess.run(
+            [
+                "busctl",
+                "--user",
+                "call",
+                sni["service"],
+                sni["sniPath"],
+                SNI_IFACE,
+                "Activate",
+                "--",
+                "ii",
+                "0",
+                "0",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        return proc.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def read_happ_meta():
+    home = Path.home()
+    conf_path = home / ".config" / "Happ.conf"
+    log_path = home / ".local" / "share" / "Happ" / "logs" / "subscription_log.txt"
+
+    active_sub_id = ""
+    last_server_name = ""
+    if conf_path.is_file():
+        try:
+            for line in conf_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith("lastSubscription="):
+                    active_sub_id = line.split("=", 1)[1].strip()
+                elif line.startswith("lastServerName="):
+                    last_server_name = line.split("=", 1)[1].strip()
+        except OSError:
+            pass
+
+    subs = {}
+    if log_path.is_file():
+        try:
+            size = log_path.stat().st_size
+            with log_path.open("rb") as fh:
+                if size > 131072:
+                    fh.seek(size - 131072)
+                tail = fh.read().decode("utf-8", errors="replace")
+            pending_id = None
+            re_start = re.compile(r"^\[([^\]]+)\]\s+Subscription #(-?\d+)\s+starting update")
+            re_fetch = re.compile(r"^\[([^\]]+)\]\s+\[UPDATE\]\[INFO\]\s+(.+?)\s+fetching subscription")
+            re_done = re.compile(r"^\[([^\]]+)\]\s+Subscription #(-?\d+)\s+updated successfully:\s+(\d+)\s+servers")
+            for line in tail.splitlines():
+                m = re_start.match(line)
+                if m:
+                    pending_id = m.group(2)
+                    subs.setdefault(pending_id, {"id": pending_id, "name": "", "serverCount": 0, "lastUpdated": ""})
+                    continue
+                m = re_fetch.match(line)
+                if m and pending_id:
+                    entry = subs.setdefault(pending_id, {"id": pending_id, "name": "", "serverCount": 0, "lastUpdated": ""})
+                    entry["name"] = m.group(2).strip()
+                    continue
+                m = re_done.match(line)
+                if m:
+                    sid = m.group(2)
+                    entry = subs.setdefault(sid, {"id": sid, "name": "", "serverCount": 0, "lastUpdated": ""})
+                    entry["serverCount"] = int(m.group(3))
+                    entry["lastUpdated"] = m.group(1)
+        except OSError:
+            pass
+
+    active_sub = subs.get(active_sub_id) or {}
+    active_sub_name = active_sub.get("name") or ""
+    singularity = None
+    if "singularity" in active_sub_name.lower():
+        singularity = dict(active_sub)
+    else:
+        for s in subs.values():
+            if "singularity" in s.get("name", "").lower():
+                singularity = dict(s)
+
+    return {
+        "activeSubId": active_sub_id,
+        "activeSubName": active_sub_name,
+        "lastServerName": last_server_name,
+        "subscriptions": list(subs.values()),
+        "singularity": singularity,
+    }
+
+
+def short_tag_for(server_name):
+    if not server_name:
+        return "VPN"
+    low = server_name.lower()
+    for needle, code in COUNTRY_MAP:
+        if needle in low:
+            return code
+    cleaned = re.sub(r"[^\w\s-]", "", server_name, flags=re.UNICODE).strip()
+    if not cleaned:
+        return "VPN"
+    word = cleaned.split()[0]
+    return word[:6]
+
+
+def clean_display_name(name):
+    return " ".join(str(name or "").split()).strip()
+
+
+def node_prop(props, key, default=None):
+    val = props.get(key)
+    if isinstance(val, dict) and "data" in val:
+        return val["data"]
+    return default
+
+
+def parse_menu(root_node):
+    if not isinstance(root_node, list) or len(root_node) < 3:
+        return {}
+    children = root_node[2] or []
+
+    status_label = ""
+    connected = False
+    toggle_id = 0
+    toggle_label = ""
+    show_window_id = 0
+    servers = []
+    transport_modes = []
+    active_transport = ""
+
+    for child in children:
+        data = child.get("data") if isinstance(child, dict) else None
+        if not isinstance(data, list) or len(data) < 3:
+            continue
+        nid, props, subchildren = data[0], data[1] or {}, data[2] or []
+        label = clean_display_name(node_prop(props, "label", ""))
+        enabled = bool(node_prop(props, "enabled", True))
+        typ = str(node_prop(props, "type", ""))
+        if typ == "separator":
+            continue
+
+        low = label.lower()
+        if not status_label and not enabled and label:
+            status_label = label
+            if low.startswith("connected"):
+                connected = True
+            continue
+
+        if low == "disconnect":
+            toggle_id = nid
+            toggle_label = label
+            connected = True
+            continue
+        if low == "connect":
+            toggle_id = nid
+            toggle_label = label
+            continue
+        if low == "show window":
+            show_window_id = nid
+            continue
+
+        if low == "change server":
+            group = "auto"
+            for sc in subchildren:
+                sdata = sc.get("data") if isinstance(sc, dict) else None
+                if not isinstance(sdata, list) or len(sdata) < 3:
+                    continue
+                sid, sprops = sdata[0], sdata[1] or {}
+                slabel = clean_display_name(node_prop(sprops, "label", ""))
+                styp = str(node_prop(sprops, "type", ""))
+                if not slabel or styp == "separator":
+                    continue
+                slow = slabel.lower()
+                if "внизу домашние" in slow:
+                    group = "home"
+                    continue
+                if "внизу обходы" in slow:
+                    group = "lte"
+                    continue
+                if "show all in main window" in slow or "no servers available" in slow:
+                    continue
+                checked = int(node_prop(sprops, "toggle-state", 0) or 0) == 1
+                servers.append(
+                    {
+                        "id": sid,
+                        "name": slabel,
+                        "short": short_tag_for(slabel),
+                        "active": checked,
+                        "group": group,
+                    }
+                )
+            continue
+
+        if low == "transport mode":
+            def walk_transport(nodes):
+                nonlocal active_transport
+                for tn in nodes:
+                    tdata = tn.get("data") if isinstance(tn, dict) else None
+                    if not isinstance(tdata, list) or len(tdata) < 3:
+                        continue
+                    tid, tprops, tsub = tdata[0], tdata[1] or {}, tdata[2] or []
+                    tlabel = clean_display_name(node_prop(tprops, "label", ""))
+                    if tsub:
+                        walk_transport(tsub)
+                    elif tlabel:
+                        tchecked = int(node_prop(tprops, "toggle-state", 0) or 0) == 1
+                        if tchecked:
+                            active_transport = tlabel
+                        transport_modes.append({"id": tid, "name": tlabel, "active": tchecked})
+
+            walk_transport(subchildren)
+
+    current_server = ""
+    for srv in servers:
+        if srv["active"]:
+            current_server = srv["name"]
+            break
+    if not current_server and status_label:
+        for prefix in ("Connected ", "Selected "):
+            if status_label.startswith(prefix):
+                current_server = status_label[len(prefix) :].strip()
+                break
+
+    return {
+        "statusLabel": status_label,
+        "connected": connected,
+        "currentServer": current_server,
+        "toggleId": toggle_id,
+        "toggleLabel": toggle_label,
+        "showWindowId": show_window_id,
+        "servers": servers,
+        "transportModes": transport_modes,
+        "activeTransport": active_transport,
+    }
+
+
+def resolve_quick_target(servers, query, fallback_terms, prefer_primary=False):
+    terms = [t.strip().lower() for t in [query, *fallback_terms] if t and t.strip()]
+    matches = []
+    for term in terms:
+        found = [s for s in servers if term in s["name"].lower()]
+        if found:
+            matches = found
+            break
+
+    if not matches:
+        return None, []
+
+    chosen = matches[0]
+    if prefer_primary and len(matches) > 1:
+        def score(srv):
+            low = srv["name"].lower()
+            s = 0
+            if srv["active"]:
+                s -= 5
+            if "(мтс)" in low or "(mts)" in low:
+                s += 20
+            if "hysteria" in low:
+                s += 10
+            if "#" in low:
+                s += 5
+            return s
+
+        chosen = sorted(matches, key=score)[0]
+
+    return chosen, matches
+
+
+def build_status(usa_match="США", nl_match="Нидерланды"):
+    meta = read_happ_meta()
+    sni = find_happ_sni()
+    now_epoch = int(time.time())
+
+    sub_name = meta.get("activeSubName") or ""
+    sing = meta.get("singularity") or {}
+    is_singularity = "singularity" in sub_name.lower()
+
+    if not sni:
+        return {
+            "ok": True,
+            "running": False,
+            "connected": False,
+            "statusLabel": "Happ не запущен",
+            "currentServer": meta.get("lastServerName") or "",
+            "shortTag": "Happ",
+            "toggleId": 0,
+            "toggleLabel": "",
+            "showWindowId": 0,
+            "activeTransport": "",
+            "subscription": {
+                "activeId": meta.get("activeSubId") or "",
+                "activeName": sub_name,
+                "isSingularity": is_singularity,
+                "singularityName": sing.get("name") or "Singularity VPN",
+                "singularityCount": int(sing.get("serverCount") or 0),
+                "singularityUpdated": sing.get("lastUpdated") or "",
+                "subscriptions": meta.get("subscriptions") or [],
+            },
+            "quick": {
+                "usa": {"available": False, "active": False, "id": 0, "name": "", "variants": []},
+                "nl": {"available": False, "active": False, "id": 0, "name": "", "variants": []},
+            },
+            "servers": [],
+            "fetchedAt": now_epoch,
+        }
+
+    layout = get_menu_layout(sni)
+    parsed = parse_menu(layout) if layout else {}
+    servers = parsed.get("servers") or []
+    connected = bool(parsed.get("connected"))
+    current_server = parsed.get("currentServer") or meta.get("lastServerName") or ""
+
+    usa_best, usa_variants = resolve_quick_target(servers, usa_match, ["США", "USA"], prefer_primary=True)
+    nl_best, nl_variants = resolve_quick_target(servers, nl_match, ["Нидерланды", "Netherlands"], prefer_primary=True)
+
+    usa_active = connected and any(s["active"] for s in usa_variants)
+    nl_active = connected and any(s["active"] for s in nl_variants)
+
+    if not sub_name and len(servers) >= 30:
+        sub_name = sing.get("name") or "Singularity VPN"
+        is_singularity = True
+
+    return {
+        "ok": True,
+        "running": True,
+        "connected": connected,
+        "statusLabel": parsed.get("statusLabel") or ("Connected" if connected else "Disconnected"),
+        "currentServer": current_server,
+        "shortTag": short_tag_for(current_server) if connected else "Off",
+        "toggleId": int(parsed.get("toggleId") or 0),
+        "toggleLabel": parsed.get("toggleLabel") or "",
+        "showWindowId": int(parsed.get("showWindowId") or 0),
+        "activeTransport": parsed.get("activeTransport") or "",
+        "subscription": {
+            "activeId": meta.get("activeSubId") or "",
+            "activeName": sub_name or "Singularity VPN",
+            "isSingularity": is_singularity,
+            "singularityName": sing.get("name") or "Singularity VPN",
+            "singularityCount": len(servers) if is_singularity and servers else int(sing.get("serverCount") or 0),
+            "singularityUpdated": sing.get("lastUpdated") or "",
+            "subscriptions": meta.get("subscriptions") or [],
+        },
+        "quick": {
+            "usa": {
+                "available": usa_best is not None,
+                "active": usa_active,
+                "id": int(usa_best["id"]) if usa_best else 0,
+                "name": usa_best["name"] if usa_best else "",
+                "variants": usa_variants,
+            },
+            "nl": {
+                "available": nl_best is not None,
+                "active": nl_active,
+                "id": int(nl_best["id"]) if nl_best else 0,
+                "name": nl_best["name"] if nl_best else "",
+                "variants": nl_variants,
+            },
+        },
+        "servers": servers,
+        "fetchedAt": now_epoch,
+    }
+
+
+def launch_happ_detached():
+    try:
+        subprocess.Popen(
+            ["happ"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return True
+    except OSError:
+        return False
+
+
+def cmd_toggle(usa_match, nl_match):
+    sni = find_happ_sni()
+    if not sni:
+        launch_happ_detached()
+        time.sleep(0.8)
+        return build_status(usa_match, nl_match)
+
+    layout = get_menu_layout(sni)
+    parsed = parse_menu(layout) if layout else {}
+    tid = int(parsed.get("toggleId") or 0)
+    was_connected = bool(parsed.get("connected"))
+    if tid > 0:
+        click_menu_item(sni, tid)
+        for _ in range(10):
+            time.sleep(0.2)
+            st = build_status(usa_match, nl_match)
+            if st.get("connected") != was_connected:
+                return st
+    return build_status(usa_match, nl_match)
+
+
+def cmd_select(target, usa_match, nl_match):
+    sni = find_happ_sni()
+    if not sni:
+        st = build_status(usa_match, nl_match)
+        st["error"] = "Happ не запущен"
+        return st
+
+    layout = get_menu_layout(sni)
+    parsed = parse_menu(layout) if layout else {}
+    servers = parsed.get("servers") or []
+    was_connected = bool(parsed.get("connected"))
+
+    chosen = None
+    low_target = target.strip().lower()
+    if low_target == "usa":
+        chosen, _ = resolve_quick_target(servers, usa_match, ["США", "USA"], prefer_primary=True)
+    elif low_target in ("nl", "netherlands", "нидерланды"):
+        chosen, _ = resolve_quick_target(servers, nl_match, ["Нидерланды", "Netherlands"], prefer_primary=True)
+    elif target.isdigit():
+        tid = int(target)
+        for s in servers:
+            if s["id"] == tid:
+                chosen = s
+                break
+    if not chosen:
+        for s in servers:
+            if s["name"] == target:
+                chosen = s
+                break
+    if not chosen:
+        for s in servers:
+            if low_target in s["name"].lower():
+                chosen = s
+                break
+
+    if not chosen:
+        st = build_status(usa_match, nl_match)
+        st["error"] = f"Сервер не найден: {target}"
+        return st
+
+    click_menu_item(sni, chosen["id"])
+
+    # If Happ was disconnected and selecting a server only selects it without
+    # connecting, click Connect once the menu reflects the new selection.
+    if not was_connected:
+        time.sleep(0.35)
+        sni2 = find_happ_sni()
+        if sni2:
+            layout2 = get_menu_layout(sni2)
+            parsed2 = parse_menu(layout2) if layout2 else {}
+            if not parsed2.get("connected") and parsed2.get("toggleLabel", "").lower() == "connect":
+                tid = int(parsed2.get("toggleId") or 0)
+                if tid > 0:
+                    click_menu_item(sni2, tid)
+
+    for _ in range(10):
+        time.sleep(0.2)
+        st = build_status(usa_match, nl_match)
+        if st.get("currentServer") == chosen["name"] and st.get("connected"):
+            return st
+    return build_status(usa_match, nl_match)
+
+
+def cmd_show(usa_match, nl_match):
+    sni = find_happ_sni()
+    if not sni:
+        launch_happ_detached()
+        time.sleep(0.8)
+        return build_status(usa_match, nl_match)
+
+    layout = get_menu_layout(sni)
+    parsed = parse_menu(layout) if layout else {}
+    show_id = int(parsed.get("showWindowId") or 0)
+    if show_id > 0:
+        click_menu_item(sni, show_id)
+    else:
+        activate_sni(sni)
+    return build_status(usa_match, nl_match)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Happ VPN DBusMenu bridge for Ryoku QS Bar")
+    parser.add_argument("action", nargs="?", default="status", choices=["status", "toggle", "select", "show", "launch"])
+    parser.add_argument("target", nargs="?", default="")
+    parser.add_argument("--usa", default="США")
+    parser.add_argument("--nl", default="Нидерланды")
+    args = parser.parse_args()
+
+    if args.action == "status":
+        out = build_status(args.usa, args.nl)
+    elif args.action == "toggle":
+        out = cmd_toggle(args.usa, args.nl)
+    elif args.action == "select":
+        out = cmd_select(args.target, args.usa, args.nl)
+    elif args.action == "show":
+        out = cmd_show(args.usa, args.nl)
+    elif args.action == "launch":
+        launch_happ_detached()
+        time.sleep(0.8)
+        out = build_status(args.usa, args.nl)
+    else:
+        out = {"ok": False, "error": "unknown action"}
+
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

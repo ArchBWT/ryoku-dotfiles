@@ -1,0 +1,79 @@
+{
+  "id": "local-llm",
+  "name": "Local LLM",
+  "version": "0.1.0",
+  "author": "Maxim Kuznetsov <maximkuznetsov612@gmail.com>",
+  "description": "Shows live local llama.cpp VRAM/RAM/CPU usage on the QS Bar with Force ON/OFF controls.",
+  "license": "MIT",
+  "official": false,
+  "hosts": [
+    "topbarGlyph"
+  ],
+  "entryPoints": {
+    "main": "service/Main.qml",
+    "content": "content/Widget.qml",
+    "panel": "content/Panel.qml"
+  },
+  "panel": {
+    "width": 340
+  },
+  "files": [
+    "bin/llm-ctl",
+    "content/LlmIcon.qml"
+  ],
+  "capabilities": {
+    "densities": [
+      "glyph",
+      "compact"
+    ],
+    "network": [
+      "127.0.0.1"
+    ]
+  },
+  "defaults": {
+    "host": "topbarGlyph",
+    "label": "Local LLM"
+  },
+  "dependencies": {
+    "commands": [
+      "python3",
+      "nvidia-smi"
+    ]
+  },
+  "metadata": {
+    "settings": [
+      {
+        "key": "barDisplay",
+        "type": "choice",
+        "label": "Bar readout",
+        "group": "Local LLM",
+        "default": "vram",
+        "options": [
+          { "value": "vram", "label": "VRAM only" },
+          { "value": "both", "label": "VRAM and RAM" },
+          { "value": "status", "label": "ON / OFF only" }
+        ]
+      },
+      {
+        "key": "iconTone",
+        "type": "choice",
+        "label": "Active icon color",
+        "group": "Local LLM",
+        "default": "accent",
+        "options": [
+          { "value": "accent", "label": "Theme accent" },
+          { "value": "foreground", "label": "Theme foreground" }
+        ]
+      },
+      {
+        "key": "pollSeconds",
+        "type": "int",
+        "label": "Refresh interval (seconds)",
+        "group": "Local LLM",
+        "default": 3,
+        "min": 2,
+        "max": 30
+      }
+    ]
+  }
+}

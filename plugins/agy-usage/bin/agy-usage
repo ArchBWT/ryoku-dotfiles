@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Query Antigravity CLI quota via `agy usage --json` and emit compact JSON."""
+
+import datetime
+import json
+import subprocess
+import sys
+import time
+
+
+def parse_epoch(iso_str):
+    if not iso_str or not isinstance(iso_str, str):
+        return 0
+    try:
+        s = iso_str.strip()
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return int(dt.timestamp())
+    except Exception:
+        return 0
+
+
+def normalize_bucket(bucket):
+    if not isinstance(bucket, dict):
+        return {
+            "has": False,
+            "remainingPct": 0,
+            "usedPct": 0,
+            "resetTime": "",
+            "resetEpoch": 0,
+            "description": "",
+        }
+    frac = bucket.get("remaining_fraction")
+    try:
+        frac_val = max(0.0, min(1.0, float(frac)))
+    except (TypeError, ValueError):
+        frac_val = 0.0
+    rem_pct = int(round(frac_val * 100))
+    used_pct = max(0, min(100, 100 - rem_pct))
+    reset_time = str(bucket.get("reset_time") or "")
+    return {
+        "has": True,
+        "id": str(bucket.get("id") or ""),
+        "remainingPct": rem_pct,
+        "usedPct": used_pct,
+        "resetTime": reset_time,
+        "resetEpoch": parse_epoch(reset_time),
+        "description": str(bucket.get("description") or ""),
+    }
+
+
+def extract_group(groups, match_kind):
+    chosen = None
+    for grp in groups:
+        if not isinstance(grp, dict):
+            continue
+        name = str(grp.get("name") or "").lower()
+        desc = str(grp.get("description") or "").lower()
+        buckets = grp.get("buckets") or []
+        bucket_ids = {str(b.get("id") or "").lower() for b in buckets if isinstance(b, dict)}
+        if match_kind == "gemini":
+            if "gemini-5h" in bucket_ids or "gemini" in name or "gemini" in desc:
+                chosen = grp
+                break
+        elif match_kind == "opus":
+            if "opus" in desc or "opus" in name or "3p-5h" in bucket_ids or "claude" in name:
+                chosen = grp
+                break
+
+    if not chosen:
+        return {
+            "has": False,
+            "name": "",
+            "models": "",
+            "fiveHour": normalize_bucket(None),
+            "weekly": normalize_bucket(None),
+        }
+
+    buckets = chosen.get("buckets") or []
+    b_5h = None
+    b_weekly = None
+    for b in buckets:
+        if not isinstance(b, dict):
+            continue
+        win = str(b.get("window") or "").lower()
+        bid = str(b.get("id") or "").lower()
+        if win == "5h" or bid.endswith("-5h"):
+            b_5h = b
+        elif win == "weekly" or bid.endswith("-weekly"):
+            b_weekly = b
+
+    models = str(chosen.get("description") or "")
+    prefix = "Models within this group:"
+    if models.lower().startswith(prefix.lower()):
+        models = models[len(prefix):].strip()
+
+    return {
+        "has": b_5h is not None or b_weekly is not None,
+        "name": str(chosen.get("name") or ""),
+        "models": models,
+        "fiveHour": normalize_bucket(b_5h),
+        "weekly": normalize_bucket(b_weekly),
+    }
+
+
+def main():
+    now_epoch = int(time.time())
+    try:
+        proc = subprocess.run(
+            ["agy", "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=35,
+            check=False,
+        )
+    except FileNotFoundError:
+        print(json.dumps({"ok": False, "error": "agy command not found", "fetchedAt": now_epoch}))
+        return 0
+    except subprocess.TimeoutExpired:
+        print(json.dumps({"ok": False, "error": "agy usage timed out", "fetchedAt": now_epoch}))
+        return 0
+    except Exception as exc:
+        print(json.dumps({"ok": False, "error": str(exc), "fetchedAt": now_epoch}))
+        return 0
+
+    raw = (proc.stdout or "").strip()
+    if proc.returncode != 0 or not raw:
+        err = (proc.stderr or raw or f"agy exited with {proc.returncode}").strip()
+        print(json.dumps({"ok": False, "error": err[:240], "fetchedAt": now_epoch}))
+        return 0
+
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        print(json.dumps({"ok": False, "error": f"invalid JSON: {exc}", "fetchedAt": now_epoch}))
+        return 0
+
+    if payload.get("status") != "SUCCESS":
+        err = str(payload.get("error") or payload.get("status") or "unknown error")
+        print(json.dumps({"ok": False, "error": err[:240], "fetchedAt": now_epoch}))
+        return 0
+
+    data = (payload.get("command") or {}).get("data") or {}
+    groups = data.get("groups") or []
+
+    out = {
+        "ok": True,
+        "error": "",
+        "fetchedAt": now_epoch,
+        "gemini": extract_group(groups, "gemini"),
+        "opus": extract_group(groups, "opus"),
+    }
+    print(json.dumps(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

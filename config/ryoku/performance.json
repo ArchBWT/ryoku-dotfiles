@@ -1,0 +1,10 @@
+{
+    "ambientBarMotion": true,
+    "disableBlur": false,
+    "disableShadows": false,
+    "lowPowerMode": false,
+    "motionSpeed": 1,
+    "powerProfileEffects": true,
+    "reduceMotion": false,
+    "unloadVisualizerWhenSilent": true
+}

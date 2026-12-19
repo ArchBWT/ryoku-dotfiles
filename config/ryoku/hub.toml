@@ -1,0 +1,6 @@
+[ui]
+  section = "rashin"
+  update_interval = "daily"
+  update_system = "off"
+  update_notifications = "ryoku"
+  advanced = ""

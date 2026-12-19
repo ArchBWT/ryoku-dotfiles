@@ -1,0 +1,55 @@
+{
+  "components": {
+    "wallpaperSelector": {
+      "displayMode": "slices",
+      "flipEffect": "Ash",
+      "lastAppliedKey": "wallhaven-qrop2l",
+      "sliceEdgeTilt": 0,
+      "sliceParallax": false,
+      "sliceShadows": true,
+      "sliceSpacing": 15,
+      "sliceWobble": true,
+      "tagCloudRows": "3"
+    }
+  },
+  "effects": {
+    "autoRecolor": false
+  },
+  "filterBar": {
+    "last": {
+      "type": ""
+    }
+  },
+  "launch": {
+    "animation": "rise"
+  },
+  "matugen": {
+    "mode": "dark"
+  },
+  "motion": {
+    "filterSwapSpeed": "fast"
+  },
+  "overviewBackdrop": {
+    "blur": 45,
+    "blurEnabled": true,
+    "dim": 0,
+    "enabled": true,
+    "followWallpaper": true
+  },
+  "performance": {
+    "imageOptimizeResolution": "4k"
+  },
+  "theme": {
+    "policy": "fixed",
+    "staticTheme": "Rose Pine"
+  },
+  "transition": {
+    "durationMs": 900,
+    "enabled": true,
+    "shader": "random"
+  },
+  "wallpaperMute": true,
+  "weRender": {
+    "fps": 30
+  }
+}

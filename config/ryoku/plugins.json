@@ -1,0 +1,32 @@
+{
+  "agy-usage": {
+    "enabled": true,
+    "host": "topbarGlyph",
+    "settings": {
+      "displayMode": "remaining",
+      "iconTone": "accent",
+      "showCountdown": false,
+      "pollMinutes": 5
+    }
+  },
+  "happ-vpn": {
+    "enabled": true,
+    "host": "topbarGlyph",
+    "settings": {
+      "showLabel": true,
+      "iconTone": "accent",
+      "usaMatch": "США",
+      "nlMatch": "Нидерланды",
+      "pollSeconds": 5
+    }
+  },
+  "local-llm": {
+    "enabled": true,
+    "host": "topbarGlyph",
+    "settings": {
+      "barDisplay": "vram",
+      "iconTone": "accent",
+      "pollSeconds": 3
+    }
+  }
+}
